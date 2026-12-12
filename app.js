@@ -838,7 +838,7 @@
       evaluateDiscoveryReport(result, selectedReviews);
       state.discoveryReport = result;
       renderDiscoveryReport(result);
-      $("#discovery-status").textContent = `Run complete · ${result.data.cleanRecords.toLocaleString()} clean records · ${result.data.sampledRecords} sent to OpenAI · ${result.data.exactLongTextDuplicatesRemoved} exact duplicates removed.`;
+      $("#discovery-status").textContent = `Run complete · ${result.data.cleanRecords.toLocaleString()} clean records · ${result.data.sampledRecords} analyzed locally · ${result.data.exactLongTextDuplicatesRemoved} exact duplicates removed.`;
     } catch (error) {
       $("#discovery-status").textContent = error instanceof Error ? error.message : "The discovery run failed.";
     } finally {
@@ -875,9 +875,7 @@
       const response = await fetch("/api/health");
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const health = await response.json();
-      $("#discovery-api-status").textContent = health.apiKeyConfigured
-        ? `${health.provider} configured · ${health.model}`
-        : "Set OPENAI_API_KEY in the local server environment to enable AI runs.";
+      $("#discovery-api-status").textContent = `${health.provider} ready · no API key required`;
     } catch {
       $("#discovery-api-status").textContent = "Local AI endpoint unavailable. Start the app with python3 server.py.";
     }
