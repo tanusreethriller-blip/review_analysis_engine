@@ -653,12 +653,16 @@ def _streamlit_app() -> None:
     )
     html_document = html_document.replace(
         '<script src="app.js" defer></script>',
+        "",
+    )
+    html_document = html_document.replace(
+        "</body>",
         (
             "<script>"
             f"window.FIELDNOTES_STREAMLIT_COMPONENT = true;"
             f"window.FIELDNOTES_INITIAL_CSVS = {json.dumps(initial_csvs).replace('<', r'\\u003c')};"
-            "</script>"
-            f"<script defer>{javascript}</script>"
+            f"{javascript}"
+            "</script></body>"
         ),
     )
     html_document = html_document.replace(

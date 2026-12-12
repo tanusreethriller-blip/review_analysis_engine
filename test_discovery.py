@@ -2,6 +2,7 @@ import json
 import subprocess
 import sys
 import unittest
+from types import ModuleType
 from pathlib import Path
 from unittest.mock import patch
 
@@ -12,6 +13,44 @@ class RuntimeDetectionTests(unittest.TestCase):
     def test_streamlit_script_runner_is_detected(self):
         with patch.dict(sys.modules, {"streamlit.runtime.scriptrunner": object()}):
             self.assertTrue(server._is_streamlit_runtime())
+
+    def test_streamlit_component_initializes_after_the_document_body(self):
+        captured = {}
+
+        class Uploaded:
+            name = "feedback.csv"
+
+            def getvalue(self):
+                return b"Review,Rating\nGreat service,5\n"
+
+        streamlit = ModuleType("streamlit")
+        streamlit.set_page_config = lambda **kwargs: None
+        streamlit.markdown = lambda *args, **kwargs: None
+        streamlit.file_uploader = lambda *args, **kwargs: captured.update(
+            uploader_kwargs=kwargs
+        ) or [Uploaded()]
+        streamlit.error = lambda *args, **kwargs: None
+        components = ModuleType("streamlit.components.v1")
+        components.html = lambda document, **kwargs: captured.update(
+            document=document,
+            component_kwargs=kwargs,
+        )
+
+        modules = {
+            "streamlit": streamlit,
+            "streamlit.components": ModuleType("streamlit.components"),
+            "streamlit.components.v1": components,
+        }
+        with patch.dict(sys.modules, modules):
+            server._streamlit_app()
+
+        document = captured["document"]
+        self.assertIn("FIELDNOTES_INITIAL_CSVS", document)
+        self.assertIn("feedback.csv", document)
+        self.assertNotIn('<script defer>', document)
+        self.assertLess(document.index("window.FIELDNOTES_STREAMLIT_COMPONENT"), document.index("</body>"))
+        self.assertTrue(captured["uploader_kwargs"]["accept_multiple_files"])
+        self.assertTrue(captured["component_kwargs"]["scrolling"])
 
 
 def record(record_id, text, rating, source="Google Play reviews", survey_answers=None):
