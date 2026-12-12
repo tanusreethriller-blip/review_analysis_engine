@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f6f7f3">
+    <title>Review Analysis engine — Review intelligence</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <a class="brand" href="#" aria-label="Review Analysis engine home">
+          <span class="brand-mark"><span></span><span></span><span></span></span>
+          <span>Review Analysis engine</span>
+        </a>
+        <div class="workspace-label">WORKSPACE</div>
+        <div class="workspace-card">
+          <span class="workspace-icon">U</span>
+          <span><strong>Urban Company</strong><small>Customer research</small></span>
+          <span class="chevron">⌄</span>
+        </div>
+        <div class="nav-label">ANALYZE</div>
+        <nav class="navigation" aria-label="Main navigation">
+          <a class="nav-item active" href="#overview"><span class="nav-icon">◫</span>Overview</a>
+          <a class="nav-item" href="#questions"><span class="nav-icon">✳</span>Ask your data</a>
+          <a class="nav-item" href="#themes"><span class="nav-icon">▤</span>Themes<span class="nav-count" id="theme-nav-count">—</span></a>
+          <a class="nav-item" href="#segments"><span class="nav-icon">⌗</span>Segments</a>
+          <a class="nav-item" href="#evidence"><span class="nav-icon">❞</span>Voices</a>
+        </nav>
+        <div class="sidebar-bottom">
+          <div class="privacy-note"><span class="privacy-dot"></span><span><strong>Private by default</strong><small>AI runs only when you start it</small></span></div>
+          <button class="sidebar-help" id="methodology-open"><span>ⓘ</span> How analysis works</button>
+          <div class="user-profile">
+            <div class="avatar">R</div>
+            <span><strong>Research team</strong><small>Workspace member</small></span>
+            <span class="more">···</span>
+          </div>
+        </div>
+      </aside>
+
+      <main class="main-content">
+        <header class="topbar">
+          <div class="breadcrumbs">Research <span>/</span> <strong>Review intelligence</strong></div>
+          <div class="topbar-actions">
+            <span class="local-badge"><span></span> Private workspace</span>
+            <button class="icon-button" id="help-button" aria-label="How analysis works">?</button>
+          </div>
+        </header>
+
+        <div class="page-wrap">
+          <section class="page-heading" id="overview">
+            <div>
+              <div class="eyebrow"><span class="sparkle">✳</span> CUSTOMER VOICE · REVIEW ANALYSIS</div>
+              <h1>What are customers <em>really</em> telling you?</h1>
+              <p class="page-subtitle">Find the moments, needs, and friction shaping the home-service experience.</p>
+            </div>
+            <button class="button button-dark" id="upload-button"><span class="upload-icon">↑</span> Upload reviews</button>
+            <input id="file-input" type="file" accept=".csv,text/csv" hidden>
+            <input id="add-input" type="file" accept=".csv,text/csv" multiple hidden>
+          </section>
+
+          <section class="dataset-strip" aria-label="Current dataset">
+            <div class="dataset-symbol">▦</div>
+            <div class="dataset-info"><strong id="dataset-name">No review file loaded</strong><span id="dataset-detail">Upload a CSV to uncover customer patterns</span></div>
+            <div class="dataset-status" id="dataset-status"><span></span> Waiting for data</div>
+            <div class="dataset-actions">
+              <button class="text-button text-button-danger" id="clear-dataset" hidden>Remove CSV <span>×</span></button>
+              <button class="text-button" id="fetch-play-reviews" title="Fetch the newest Google Play reviews with scraper.py">Fetch fresh Play reviews <span>↻</span></button>
+              <button class="text-button" id="add-source" title="Append another CSV, such as a Google Forms export">Add source <span>＋</span></button>
+              <button class="text-button" id="replace-file">Replace <span>↗</span></button>
+            </div>
+          </section>
+
+          <section class="filter-row" aria-label="Review filters">
+            <div class="filter-caption"><span class="filter-icon">☷</span> Explore by</div>
+            <label class="filter-control"><span>Rating</span><select id="rating-filter" disabled><option value="all">All ratings</option><option value="positive">Positive · 4–5</option><option value="neutral">Neutral · 3</option><option value="negative">Negative · 1–2</option></select></label>
+            <label class="filter-control" id="service-filter-wrap"><span>Service</span><select id="service-filter" disabled><option value="all">All services</option></select></label>
+            <label class="filter-control" id="city-filter-wrap"><span>City</span><select id="city-filter" disabled><option value="all">All cities</option></select></label>
+            <label class="filter-control" id="household-filter-wrap"><span>Household</span><select id="household-filter" disabled><option value="all">All households</option></select></label>
+            <label class="filter-control" id="source-filter-wrap"><span>Found us via</span><select id="source-filter" disabled><option value="all">All sources</option></select></label>
+            <label class="filter-control" id="review-source-filter-wrap"><span>Review source</span><select id="review-source-filter" disabled><option value="all">All review sources</option></select></label>
+            <button class="reset-button" id="reset-filters" disabled>Reset</button>
+          </section>
+
+          <div class="empty-state" id="empty-state">
+            <div class="empty-illustration"><span class="empty-sun">✳</span><span class="empty-sheet"></span><span class="empty-dot dot-one"></span><span class="empty-dot dot-two"></span></div>
+            <p class="eyebrow">YOUR NEXT CUSTOMER INSIGHT STARTS HERE</p>
+            <h2>Bring your reviews into focus.</h2>
+            <p class="empty-copy">Upload a CSV and explore what customers expect, what brings them back, and where the experience falls short. Analysis stays local unless you explicitly confirm an AI discovery run.</p>
+            <button class="button button-dark" id="empty-upload">↑ &nbsp; Choose a CSV file</button>
+            <div class="file-hint">CSV files · up to 25 MB · review text or open-ended feedback recommended</div>
+          </div>
+
+          <div id="dashboard" hidden>
+            <section class="metrics-grid" aria-label="Dataset summary">
+              <article class="metric-card"><div class="metric-label"><span id="metric-total-label">REVIEWS ANALYZED</span><span class="metric-glyph">▤</span></div><div class="metric-value" id="metric-total">—</div><div class="metric-note" id="metric-total-note">Written customer voices</div></article>
+              <article class="metric-card"><div class="metric-label"><span id="metric-rating-label">AVERAGE RATING</span><span class="metric-glyph">✳</span></div><div class="metric-value"><span id="metric-rating">—</span><span class="metric-unit"> / 5</span></div><div class="metric-note" id="rating-note">Across rated reviews</div></article>
+              <article class="metric-card"><div class="metric-label">POSITIVE SIGNALS <span class="metric-glyph green">↗</span></div><div class="metric-value"><span id="metric-positive">—</span><span class="metric-unit">%</span></div><div class="metric-note" id="positive-note">4–5 star reviews</div></article>
+              <article class="metric-card"><div class="metric-label">FRICTION SIGNALS <span class="metric-glyph coral">↘</span></div><div class="metric-value"><span id="metric-negative">—</span><span class="metric-unit">%</span></div><div class="metric-note" id="negative-note">1–2 star reviews</div></article>
+            </section>
+
+            <section class="panel rebooking-panel" id="rebooking-summary" aria-live="polite">
+              <div class="panel-heading">
+                <div><p class="eyebrow">THE REBOOKING STORY</p><h2>Why customers book again</h2></div>
+                <span class="ai-chip"><span>✳</span> Overall feedback</span>
+              </div>
+              <p class="rebooking-summary-copy" id="rebooking-summary-copy"></p>
+              <div class="rebooking-columns" id="rebooking-columns"></div>
+              <div id="rebooking-evidence"></div>
+              <div class="panel-footnote"><span class="info-small">i</span><span id="rebooking-caveat"></span></div>
+            </section>
+
+            <section class="panel opportunity-panel" id="opportunities" aria-live="polite">
+              <div class="panel-heading">
+                <div><p class="eyebrow">POTENTIAL LEVERS FOR REPEAT BOOKING</p><h2>Where could the experience improve?</h2></div>
+                <span class="evidence-tag">Ranked evidence · not lift estimates</span>
+              </div>
+              <p class="opportunity-intro">Compare stated barriers with review themes that appear more often in low-rated feedback. Counts describe this dataset; they do not prove an effect on repeat booking.</p>
+              <div class="opportunity-groups" id="opportunity-groups"></div>
+              <div class="panel-footnote"><span class="info-small">i</span><span id="opportunity-caveat"></span></div>
+            </section>
+
+            <section class="panel discovery-panel" id="discovery-workflow" aria-live="polite">
+              <div class="panel-heading">
+                <div><p class="eyebrow">CONTINUOUS PRODUCT DISCOVERY</p><h2>Run an evidence-backed discovery cycle</h2></div>
+                <span class="ai-chip"><span>✳</span> Manual trigger · OpenAI</span>
+              </div>
+              <p class="discovery-intro">Choose relevant CSV sources above, upload Google Forms feedback, or fetch fresh Google Play reviews. Run discovery when you’re ready. Data is mapped and cleaned locally; only a stratified sample of up to 60 feedback records is sent to OpenAI. Email addresses and Indian mobile numbers are masked first. Your API key stays on this computer.</p>
+              <ol class="discovery-stages" id="discovery-stages">
+                <li><strong>Select relevant data sources</strong><span>Uploaded CSV sources</span></li>
+                <li><strong>Define the input data structure</strong><span>Review text, rating, date, source, segment fields</span></li>
+                <li><strong>Create an automated trigger</strong><span>Manual “Run discovery” trigger</span></li>
+                <li><strong>Collect and clean the data</strong><span>Normalize fields, remove exact long-text duplicates, sample by rating</span></li>
+                <li><strong>Design prompts for extracting insights</strong><span>Structured, evidence-linked OpenAI prompt</span></li>
+                <li><strong>Categorize and prioritize pain points</strong><span>Rank by sample frequency and low-rating association</span></li>
+                <li><strong>Generate a structured report</strong><span>Summary, needs, opportunities, experiments, metrics</span></li>
+                <li><strong>Validate against original data</strong><span>Check report schema and every cited record</span></li>
+                <li><strong>Deploy the workflow</strong><span>Runs locally at this address</span></li>
+                <li><strong>Test it as an evaluator would</strong><span>Automated schema, sampling, and citation checks</span></li>
+              </ol>
+              <div class="discovery-controls">
+                <label class="discovery-consent"><input id="discovery-consent" type="checkbox"><span>I understand that, when I run discovery, up to 60 selected feedback records (with direct contact details masked) will be sent to OpenAI for analysis.</span></label>
+                <div class="discovery-actions">
+                  <span id="discovery-api-status" class="discovery-api-status">Checking local AI configuration…</span>
+                  <button class="button button-dark" id="run-discovery" disabled>✳ &nbsp; Run discovery</button>
+                </div>
+              </div>
+              <p class="discovery-status" id="discovery-status" role="status" aria-live="polite">Upload one or more CSVs to prepare a discovery run.</p>
+              <div class="discovery-report" id="discovery-report" hidden>
+                <div class="discovery-report-heading">
+                  <div><p class="eyebrow">VALIDATED DISCOVERY REPORT</p><h3 id="discovery-report-title">Opportunity areas</h3></div>
+                  <button class="plain-link" id="download-discovery-report">Download JSON ↓</button>
+                </div>
+                <p id="discovery-report-summary" class="discovery-report-summary"></p>
+                <div id="discovery-opportunities" class="discovery-opportunities"></div>
+                <div id="discovery-validation" class="discovery-validation"></div>
+              </div>
+            </section>
+
+            <section class="insight-grid">
+              <article class="panel rating-panel">
+                <div class="panel-heading"><div><p class="eyebrow">THE BIG PICTURE</p><h2>How are people feeling?</h2></div><span class="panel-menu">···</span></div>
+                <div class="rating-content">                <div class="donut-wrap"><div class="donut" id="rating-donut"><div class="donut-center"><strong id="donut-total">—</strong><span id="donut-unit">reviews</span></div></div></div><div class="rating-legend" id="rating-legend"></div></div>
+                <div class="panel-footnote"><span class="info-small">i</span> Rating reflects stated review scores, not repeat booking behavior.</div>
+              </article>
+              <article class="panel themes-panel" id="themes">
+                <div class="panel-heading"><div><p class="eyebrow">WHAT COMES UP MOST</p><h2>Recurring themes</h2></div><button class="plain-link" id="themes-view">All themes <span>→</span></button></div>
+                <div class="theme-list" id="theme-list"></div>
+                <div class="panel-footnote"><span class="info-small">i</span> Themes are matched from review language; one review can mention several.</div>
+              </article>
+            </section>
+
+            <section class="question-section" id="questions">
+              <div class="section-heading"><div><p class="eyebrow">GO BEYOND THE DASHBOARD</p><h2>Questions worth asking</h2><p>Choose a research question to see what your reviews can—and can’t—tell you.</p></div><span class="ai-chip"><span>✳</span> Review intelligence</span></div>
+              <div class="question-layout">
+                <div class="question-list" id="question-list"></div>
+                <article class="answer-card" id="answer-card" aria-live="polite">
+                  <div class="answer-placeholder"><span>✳</span><strong>Your evidence-led readout</strong><p>Select a question to explore themes, signals, and customer language.</p></div>
+                </article>
+              </div>
+            </section>
+
+            <section class="bottom-grid">
+              <article class="panel segment-panel" id="segments">
+                <div class="panel-heading"><div><p class="eyebrow">WHO IS SPEAKING?</p><h2>Segment coverage</h2></div><span class="coverage-icon">⌗</span></div>
+                <p class="segment-intro">Compare customer patterns when the dataset includes these attributes.</p>
+                <div class="segment-rows" id="segment-rows"></div>
+                <div class="coverage-note" id="coverage-note"></div>
+              </article>
+              <article class="panel voices-panel" id="evidence">
+                <div class="panel-heading"><div><p class="eyebrow">IN THEIR OWN WORDS</p><h2>Customer voices</h2></div><button class="plain-link" id="voices-view">More voices <span>→</span></button></div>
+                <div class="voice-list" id="voice-list"></div>
+              </article>
+            </section>
+            <footer class="analysis-footer"><span>✳ Review Analysis engine review intelligence</span><span id="analysis-footnote">Pattern matching is directional, not a substitute for qualitative research.</span></footer>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <dialog class="methodology-dialog" id="methodology-dialog">
+      <div class="dialog-top"><span class="ai-chip"><span>✳</span> A note on the analysis</span><button class="icon-button dialog-close" aria-label="Close dialog">×</button></div>
+      <h2>Evidence first. Assumptions clearly marked.</h2>
+      <p>CSV parsing, field mapping, survey counts, and theme metrics run in your browser. AI discovery is a separate, manual action: it sends up to 60 stratified feedback records to OpenAI after you confirm. Email addresses and Indian mobile numbers are masked; do not include sensitive data in your files. The API key is read from the local server environment and is never sent to the browser.</p>
+      <ul><li>Review sources include Google Play CSV exports and Google Forms CSV responses; you choose what to upload.</li><li>Counts describe the uploaded data. AI opportunity percentages describe only the analyzed sample and must not be generalized without validation.</li><li>Ratings and review language are not proof of repeat purchase, churn, or customer lifetime value.</li><li>Generated evidence excerpts are selected from the original records and checked against their record IDs.</li></ul>
+      <button class="button button-dark dialog-done">Got it</button>
+    </dialog>
+  </body>
+</html>
