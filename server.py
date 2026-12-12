@@ -549,5 +549,9 @@ def main() -> None:
         server.server_close()
 
 
-if __name__ == "__main__":
+def _is_streamlit_runtime() -> bool:
+    return sys.modules.get("streamlit.runtime.scriptrunner") is not None
+
+
+if __name__ == "__main__" and not _is_streamlit_runtime():
     main()

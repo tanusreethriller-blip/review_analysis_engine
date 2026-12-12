@@ -1,10 +1,17 @@
 import json
 import subprocess
+import sys
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
 import server
+
+
+class RuntimeDetectionTests(unittest.TestCase):
+    def test_streamlit_script_runner_is_detected(self):
+        with patch.dict(sys.modules, {"streamlit.runtime.scriptrunner": object()}):
+            self.assertTrue(server._is_streamlit_runtime())
 
 
 def record(record_id, text, rating, source="Google Play reviews", survey_answers=None):
