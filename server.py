@@ -578,6 +578,71 @@ def _streamlit_app() -> None:
     from streamlit.components.v1 import html
 
     st.set_page_config(page_title="Review Analysis engine", page_icon="✳", layout="wide")
+    st.markdown(
+        """
+        <style>
+        [data-testid="stHeader"], [data-testid="stToolbar"] { display: none !important; }
+        [data-testid="stMainBlockContainer"],
+        [data-testid="stAppViewBlockContainer"] {
+          max-width: none !important;
+          padding: 0 !important;
+        }
+        [data-testid="stAppViewContainer"] { background: #f6f7f3 !important; }
+        iframe[title*="streamlit_components"] {
+          width: 100vw !important;
+          max-width: none !important;
+          position: relative !important;
+          left: 50% !important;
+          transform: translateX(-50%) !important;
+        }
+        [data-testid="stFileUploader"] {
+          position: fixed !important;
+          top: 118px !important;
+          right: 70px !important;
+          width: 160px !important;
+          height: 35px !important;
+          z-index: 2147483647 !important;
+        }
+        [data-testid="stFileUploaderDropzone"] {
+          min-height: 35px !important;
+          height: 35px !important;
+          padding: 0 !important;
+          border: 0 !important;
+          background: #273932 !important;
+          border-radius: 7px !important;
+        }
+        [data-testid="stFileUploaderDropzoneInstructions"] {
+          display: none !important;
+        }
+        [data-testid="stFileUploaderDropzone"] button {
+          width: 160px !important;
+          height: 35px !important;
+          border: 0 !important;
+          background: #273932 !important;
+          color: #fff !important;
+          font-size: 10px !important;
+          font-weight: 600 !important;
+        }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    uploaded_files = st.file_uploader(
+        "Upload CSV files",
+        type=["csv"],
+        accept_multiple_files=True,
+        label_visibility="collapsed",
+    )
+    initial_csvs = []
+    for uploaded_file in uploaded_files or []:
+        try:
+            initial_csvs.append({
+                "name": uploaded_file.name,
+                "content": uploaded_file.getvalue().decode("utf-8-sig"),
+            })
+        except UnicodeDecodeError:
+            st.error(f"{uploaded_file.name} is not valid UTF-8 CSV.")
 
     html_document = (ROOT / "index.html").read_text(encoding="utf-8")
     css = (ROOT / "styles.css").read_text(encoding="utf-8")
@@ -588,7 +653,22 @@ def _streamlit_app() -> None:
     )
     html_document = html_document.replace(
         '<script src="app.js" defer></script>',
-        f"<script defer>window.FIELDNOTES_STREAMLIT_COMPONENT = true;{javascript}</script>",
+        (
+            "<script>"
+            f"window.FIELDNOTES_STREAMLIT_COMPONENT = true;"
+            f"window.FIELDNOTES_INITIAL_CSVS = {json.dumps(initial_csvs).replace('<', r'\\u003c')};"
+            "</script>"
+            f"<script defer>{javascript}</script>"
+        ),
+    )
+    html_document = html_document.replace(
+        "<style>",
+        (
+            "<style>"
+            ".page-heading #upload-button, #replace-file, #add-source, "
+            "#empty-upload, #fetch-play-reviews { display: none !important; }"
+        ),
+        1,
     )
     html(html_document, height=2200, scrolling=True)
 

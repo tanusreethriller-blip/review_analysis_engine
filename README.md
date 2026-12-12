@@ -14,7 +14,7 @@ Open <http://127.0.0.1:8000/>. The dashboard starts empty; upload only the CSV s
 
 The repository is configured with `server.py` as the Streamlit entrypoint. Deploy the repository to Streamlit Community Cloud. No API key or secret is required.
 
-The cloud app embeds the same frontend used by the local dashboard, including CSV mapping, filters, metrics, themes, questions, segments, voices, and discovery. Discovery runs deterministic local keyword analysis in the browser, so the uploaded data stays in the Streamlit component session and no API key is required.
+The cloud app embeds the same frontend used by the local dashboard, including CSV mapping, filters, metrics, themes, questions, segments, voices, and discovery. Streamlit's native file uploader supplies CSVs to the component, and discovery runs deterministic local keyword analysis in the browser. Uploaded data stays in the Streamlit component session and no API key is required.
 
 ## Run a discovery cycle
 
