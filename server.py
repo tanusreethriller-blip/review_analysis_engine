@@ -598,10 +598,16 @@ def _streamlit_app() -> None:
         [data-testid="stFileUploader"] {
           position: fixed !important;
           top: 118px !important;
-          right: 70px !important;
+          left: calc(100vw - 115px) !important;
+          right: auto !important;
           width: 160px !important;
           height: 35px !important;
           z-index: 2147483647 !important;
+        }
+        [data-testid="stFileUploader"]:has([data-testid="stFileChips"]) {
+          top: 231px !important;
+          left: calc(100vw - 36px) !important;
+          width: 35px !important;
         }
         [data-testid="stFileUploaderDropzone"] {
           min-height: 35px !important;
@@ -611,7 +617,20 @@ def _streamlit_app() -> None:
           background: #273932 !important;
           border-radius: 7px !important;
         }
+        [data-testid="stFileUploader"]:has([data-testid="stFileChips"])
+        [data-testid="stFileUploaderDropzone"] {
+          width: 35px !important;
+        }
         [data-testid="stFileUploaderDropzoneInstructions"] {
+          display: none !important;
+        }
+        [data-testid="stFileChips"] {
+          display: flex !important;
+          align-items: center !important;
+          width: 35px !important;
+          height: 35px !important;
+        }
+        [data-testid="stFileChip"] {
           display: none !important;
         }
         [data-testid="stFileUploaderDropzone"] button {
@@ -622,6 +641,27 @@ def _streamlit_app() -> None:
           color: #fff !important;
           font-size: 10px !important;
           font-weight: 600 !important;
+        }
+        button[aria-label="Add files"] {
+          position: relative !important;
+          top: -8px !important;
+          width: 35px !important;
+          height: 35px !important;
+          min-height: 35px !important;
+          margin: 0 !important;
+          padding: 0 !important;
+          border: 0 !important;
+          background: #273932 !important;
+          color: #fff !important;
+          font-size: 10px !important;
+          font-weight: 600 !important;
+        }
+        button[aria-label="Add files"] > * {
+          display: none !important;
+        }
+        button[aria-label="Add files"]::after {
+          content: "+" !important;
+          font-size: 18px !important;
         }
         </style>
         """,

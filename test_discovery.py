@@ -25,7 +25,9 @@ class RuntimeDetectionTests(unittest.TestCase):
 
         streamlit = ModuleType("streamlit")
         streamlit.set_page_config = lambda **kwargs: None
-        streamlit.markdown = lambda *args, **kwargs: None
+        streamlit.markdown = lambda markdown, **kwargs: captured.update(
+            markdown=markdown
+        )
         streamlit.file_uploader = lambda *args, **kwargs: captured.update(
             uploader_kwargs=kwargs
         ) or [Uploaded()]
@@ -47,6 +49,9 @@ class RuntimeDetectionTests(unittest.TestCase):
         document = captured["document"]
         self.assertIn("FIELDNOTES_INITIAL_CSVS", document)
         self.assertIn("feedback.csv", document)
+        self.assertIn('[data-testid="stFileUploader"]:has([data-testid="stFileChips"])', captured["markdown"])
+        self.assertIn('[data-testid="stFileChip"]', captured["markdown"])
+        self.assertIn('button[aria-label="Add files"]', captured["markdown"])
         self.assertNotIn('<script defer>', document)
         self.assertLess(document.index("window.FIELDNOTES_STREAMLIT_COMPONENT"), document.index("</body>"))
         self.assertTrue(captured["uploader_kwargs"]["accept_multiple_files"])
