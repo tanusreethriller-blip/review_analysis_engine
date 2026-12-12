@@ -33,7 +33,7 @@
           <a class="nav-item" href="#evidence"><span class="nav-icon">❞</span>Voices</a>
         </nav>
         <div class="sidebar-bottom">
-          <div class="privacy-note"><span class="privacy-dot"></span><span><strong>Private by default</strong><small>AI runs only when you start it</small></span></div>
+          <div class="privacy-note"><span class="privacy-dot"></span><span><strong>Private by default</strong><small>Analysis runs only when you start it</small></span></div>
           <button class="sidebar-help" id="methodology-open"><span>ⓘ</span> How analysis works</button>
           <div class="user-profile">
             <div class="avatar">R</div>
@@ -91,7 +91,7 @@
             <div class="empty-illustration"><span class="empty-sun">✳</span><span class="empty-sheet"></span><span class="empty-dot dot-one"></span><span class="empty-dot dot-two"></span></div>
             <p class="eyebrow">YOUR NEXT CUSTOMER INSIGHT STARTS HERE</p>
             <h2>Bring your reviews into focus.</h2>
-            <p class="empty-copy">Upload a CSV and explore what customers expect, what brings them back, and where the experience falls short. Analysis stays local unless you explicitly confirm an AI discovery run.</p>
+            <p class="empty-copy">Upload a CSV and explore what customers expect, what brings them back, and where the experience falls short. Analysis stays local and runs only when you explicitly confirm discovery.</p>
             <button class="button button-dark" id="empty-upload">↑ &nbsp; Choose a CSV file</button>
             <div class="file-hint">CSV files · up to 25 MB · review text or open-ended feedback recommended</div>
           </div>
@@ -128,15 +128,15 @@
             <section class="panel discovery-panel" id="discovery-workflow" aria-live="polite">
               <div class="panel-heading">
                 <div><p class="eyebrow">CONTINUOUS PRODUCT DISCOVERY</p><h2>Run an evidence-backed discovery cycle</h2></div>
-                <span class="ai-chip"><span>✳</span> Manual trigger · OpenAI</span>
+                <span class="ai-chip"><span>✳</span> Manual trigger · Local analysis</span>
               </div>
-              <p class="discovery-intro">Choose relevant CSV sources above, upload Google Forms feedback, or fetch fresh Google Play reviews. Run discovery when you’re ready. Data is mapped and cleaned locally; only a stratified sample of up to 60 feedback records is sent to OpenAI. Email addresses and Indian mobile numbers are masked first. Your API key stays on this computer.</p>
+              <p class="discovery-intro">Choose relevant CSV sources above, upload Google Forms feedback, or fetch fresh Google Play reviews. Run discovery when you’re ready. Data is mapped, cleaned, and analyzed locally with deterministic keyword themes. Email addresses and Indian mobile numbers are masked first. No API key or external service is required.</p>
               <ol class="discovery-stages" id="discovery-stages">
                 <li><strong>Select relevant data sources</strong><span>Uploaded CSV sources</span></li>
                 <li><strong>Define the input data structure</strong><span>Review text, rating, date, source, segment fields</span></li>
                 <li><strong>Create an automated trigger</strong><span>Manual “Run discovery” trigger</span></li>
                 <li><strong>Collect and clean the data</strong><span>Normalize fields, remove exact long-text duplicates, sample by rating</span></li>
-                <li><strong>Design prompts for extracting insights</strong><span>Structured, evidence-linked OpenAI prompt</span></li>
+                <li><strong>Define local discovery themes</strong><span>Structured, evidence-linked keyword categories</span></li>
                 <li><strong>Categorize and prioritize pain points</strong><span>Rank by sample frequency and low-rating association</span></li>
                 <li><strong>Generate a structured report</strong><span>Summary, needs, opportunities, experiments, metrics</span></li>
                 <li><strong>Validate against original data</strong><span>Check report schema and every cited record</span></li>
@@ -144,7 +144,7 @@
                 <li><strong>Test it as an evaluator would</strong><span>Automated schema, sampling, and citation checks</span></li>
               </ol>
               <div class="discovery-controls">
-                <label class="discovery-consent"><input id="discovery-consent" type="checkbox"><span>I understand that, when I run discovery, up to 60 selected feedback records (with direct contact details masked) will be sent to OpenAI for analysis.</span></label>
+                <label class="discovery-consent"><input id="discovery-consent" type="checkbox"><span>I understand that, when I run discovery, up to 60 selected feedback records will be analyzed locally with keyword themes.</span></label>
                 <div class="discovery-actions">
                   <span id="discovery-api-status" class="discovery-api-status">Checking local AI configuration…</span>
                   <button class="button button-dark" id="run-discovery" disabled>✳ &nbsp; Run discovery</button>
@@ -207,7 +207,7 @@
     <dialog class="methodology-dialog" id="methodology-dialog">
       <div class="dialog-top"><span class="ai-chip"><span>✳</span> A note on the analysis</span><button class="icon-button dialog-close" aria-label="Close dialog">×</button></div>
       <h2>Evidence first. Assumptions clearly marked.</h2>
-      <p>CSV parsing, field mapping, survey counts, and theme metrics run in your browser. AI discovery is a separate, manual action: it sends up to 60 stratified feedback records to OpenAI after you confirm. Email addresses and Indian mobile numbers are masked; do not include sensitive data in your files. The API key is read from the local server environment and is never sent to the browser.</p>
+      <p>CSV parsing, field mapping, survey counts, theme metrics, and discovery run in your browser or local server. Discovery uses deterministic keyword themes on a stratified sample of up to 60 records after you confirm. Email addresses and Indian mobile numbers are masked; do not include sensitive data in your files. No API key or external service is required.</p>
       <ul><li>Review sources include Google Play CSV exports and Google Forms CSV responses; you choose what to upload.</li><li>Counts describe the uploaded data. AI opportunity percentages describe only the analyzed sample and must not be generalized without validation.</li><li>Ratings and review language are not proof of repeat purchase, churn, or customer lifetime value.</li><li>Generated evidence excerpts are selected from the original records and checked against their record IDs.</li></ul>
       <button class="button button-dark dialog-done">Got it</button>
     </dialog>

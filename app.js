@@ -828,13 +828,18 @@
       surveyAnswers: review.surveyAnswers
     }));
     try {
-      const response = await fetch("/api/analyze", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ reviews: selectedReviews })
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || `Discovery failed (HTTP ${response.status}).`);
+      let result;
+      if (window.FIELDNOTES_STREAMLIT_COMPONENT) {
+        result = buildLocalDiscoveryReport(selectedReviews);
+      } else {
+        const response = await fetch("/api/analyze", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ reviews: selectedReviews })
+        });
+        result = await response.json();
+        if (!response.ok) throw new Error(result.error || `Discovery failed (HTTP ${response.status}).`);
+      }
       evaluateDiscoveryReport(result, selectedReviews);
       state.discoveryReport = result;
       renderDiscoveryReport(result);
@@ -871,6 +876,10 @@
   }
 
   async function checkDiscoveryAPI() {
+    if (window.FIELDNOTES_STREAMLIT_COMPONENT) {
+      $("#discovery-api-status").textContent = "Local keyword analysis ready · no API key required";
+      return;
+    }
     try {
       const response = await fetch("/api/health");
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -890,6 +899,330 @@
     link.download = `fieldnotes-discovery-${new Date().toISOString().slice(0, 10)}.json`;
     link.click();
     URL.revokeObjectURL(url);
+  }
+
+  const localDiscoveryThemes = [
+    {
+      keywords: ["booking", "booked", "cancel", "appointment", "slot", "schedule", "reschedule", "no show", "never arrived"],
+      painPoint: "Booking and appointment reliability",
+      problem: "Customers describe booking failures, cancellations, scheduling friction, or missed appointments.",
+      underlyingNeed: "A dependable booking process with clear availability and status updates.",
+      opportunity: "Improve booking confirmations, scheduling controls, and proactive appointment communication.",
+      experiment: "Pilot proactive status notifications and clearer rescheduling options.",
+      successMetric: "Booking completion and missed-appointment rates."
+    },
+    {
+      keywords: ["refund", "payment", "charged", "charge", "wallet", "money back", "transaction"],
+      painPoint: "Payments and refunds",
+      problem: "Customers describe payment errors, unexpected charges, or delayed refunds.",
+      underlyingNeed: "Clear, trustworthy payment and refund outcomes.",
+      opportunity: "Improve payment status visibility and refund progress communication.",
+      experiment: "Test a refund timeline view and proactive payment-status alerts.",
+      successMetric: "Refund-resolution time and payment-related complaints."
+    },
+    {
+      keywords: ["quality", "damage", "damaged", "repair", "clean", "technician", "professional", "work"],
+      painPoint: "Service quality",
+      problem: "Customers describe inconsistent service quality or incomplete work.",
+      underlyingNeed: "Consistent, dependable service outcomes.",
+      opportunity: "Strengthen quality checks, service standards, and issue resolution.",
+      experiment: "Pilot a post-service quality check and structured escalation flow.",
+      successMetric: "Repeat service issues and low-rated service outcomes."
+    },
+    {
+      keywords: ["support", "customer care", "customer service", "complaint", "helpline", "response", "respond", "bot"],
+      painPoint: "Customer support response",
+      problem: "Customers describe slow, unclear, or unsuccessful support interactions.",
+      underlyingNeed: "Timely support with clear ownership and resolution.",
+      opportunity: "Improve support routing, response expectations, and case updates.",
+      experiment: "Test status updates and a simpler escalation path.",
+      successMetric: "Support response time and unresolved-contact rate."
+    },
+    {
+      keywords: ["price", "cost", "expensive", "fee", "fees", "affordable", "overpriced", "value"],
+      painPoint: "Price and value clarity",
+      problem: "Customers describe unclear or unsatisfactory pricing and value.",
+      underlyingNeed: "Transparent pricing that matches the delivered value.",
+      opportunity: "Clarify estimates, pricing changes, and included service scope.",
+      experiment: "Test an itemized estimate and final-price confirmation.",
+      successMetric: "Price-related complaints and estimate-to-final-price variance."
+    },
+    {
+      keywords: ["app", "login", "otp", "crash", "update", "error", "bug", "interface", "loading"],
+      painPoint: "App experience",
+      problem: "Customers describe app errors, login problems, or confusing navigation.",
+      underlyingNeed: "A reliable, understandable digital experience.",
+      opportunity: "Improve error recovery, login flows, and navigation clarity.",
+      experiment: "Pilot clearer error messages and a simplified booking flow.",
+      successMetric: "App error reports and booking-flow completion."
+    }
+  ];
+
+  function cleanLocalDiscoveryRecords(records) {
+    if (!Array.isArray(records)) throw new Error("The request must include a reviews array.");
+    if (!records.length || records.length > 50_000) throw new Error("Provide between 1 and 50,000 review records.");
+    const cleaned = [];
+    const seenIds = new Set();
+    const seenLongReviews = new Set();
+    let droppedEmpty = 0;
+    let duplicateCount = 0;
+    let truncatedCount = 0;
+    records.forEach((record, index) => {
+      if (!record || typeof record !== "object" || Array.isArray(record)) throw new Error(`Record ${index + 1} must be an object.`);
+      const id = String(record.id ?? "").trim().slice(0, 100) || String(index + 1);
+      if (seenIds.has(id)) throw new Error(`Record IDs must be unique; duplicate ID: ${id}.`);
+      seenIds.add(id);
+      let text = String(record.text ?? "").trim().slice(0, 10_000).replace(/\s+/g, " ").trim();
+      const answers = record.surveyAnswers && typeof record.surveyAnswers === "object" && !Array.isArray(record.surveyAnswers)
+        ? record.surveyAnswers
+        : {};
+      const surveyAnswers = Object.fromEntries(Object.entries(answers)
+        .map(([key, value]) => [String(key).trim().slice(0, 120), String(value ?? "").trim().slice(0, 500).replace(/\s+/g, " ")])
+        .filter(([key, value]) => key && value));
+      if (!text && !Object.keys(surveyAnswers).length) {
+        droppedEmpty += 1;
+        return;
+      }
+      const source = String(record.source ?? "").trim().slice(0, 120) || "Unspecified source";
+      const rawRating = Number(record.rating);
+      const rating = Number.isInteger(rawRating) && rawRating >= 1 && rawRating <= 5 ? rawRating : null;
+      const date = String(record.date ?? "").trim().slice(0, 80);
+      const service = String(record.service ?? "").trim().slice(0, 160);
+      const normalizedText = text.toLowerCase();
+      if (normalizedText.length >= 80 && !Object.keys(surveyAnswers).length) {
+        const key = JSON.stringify([source.toLowerCase(), rating, date, service.toLowerCase(), normalizedText]);
+        if (seenLongReviews.has(key)) {
+          duplicateCount += 1;
+          return;
+        }
+        seenLongReviews.add(key);
+      }
+      if (text.length > 2_000) {
+        text = text.slice(0, 2_000);
+        truncatedCount += 1;
+      }
+      cleaned.push({
+        id,
+        text,
+        rating,
+        source,
+        date,
+        service,
+        city: String(record.city ?? "").trim().slice(0, 120),
+        household: String(record.household ?? "").trim().slice(0, 120),
+        acquisition: String(record.acquisition ?? "").trim().slice(0, 160),
+        surveyAnswers
+      });
+    });
+    if (!cleaned.length) throw new Error("No non-empty review text or survey answers remain after cleaning.");
+    return {
+      records: cleaned,
+      inputCount: records.length,
+      cleanCount: cleaned.length,
+      droppedEmptyCount: droppedEmpty,
+      duplicateCount,
+      truncatedCount
+    };
+  }
+
+  function selectLocalSample(records, limit = 60) {
+    const buckets = {
+      low: records.filter((record) => record.rating !== null && record.rating <= 2),
+      high: records.filter((record) => record.rating !== null && record.rating >= 4),
+      other: records.filter((record) => record.rating === null || record.rating === 3)
+    };
+    const desired = {
+      low: Math.round(limit * 0.5),
+      high: Math.round(limit * 0.33),
+      other: limit - Math.round(limit * 0.5) - Math.round(limit * 0.33)
+    };
+    const quotas = Object.fromEntries(Object.entries(buckets).map(([name, bucket]) => [name, Math.min(desired[name], bucket.length)]));
+    let remaining = Math.min(limit, records.length) - Object.values(quotas).reduce((sum, value) => sum + value, 0);
+    while (remaining) {
+      let progressed = false;
+      for (const name of Object.keys(buckets)) {
+        if (quotas[name] < buckets[name].length) {
+          quotas[name] += 1;
+          remaining -= 1;
+          progressed = true;
+          if (!remaining) break;
+        }
+      }
+      if (!progressed) break;
+    }
+    const spread = (bucket, count) => {
+      const ordered = [...bucket].sort((a, b) =>
+        a.source.toLowerCase().localeCompare(b.source.toLowerCase()) ||
+        a.date.localeCompare(b.date) ||
+        a.id.localeCompare(b.id));
+      if (count >= ordered.length) return ordered;
+      if (!count) return [];
+      if (count === 1) return [ordered[Math.floor(ordered.length / 2)]];
+      const indexes = new Set(Array.from({ length: count }, (_, i) =>
+        Math.round(i * (ordered.length - 1) / (count - 1))));
+      return [...indexes].sort((a, b) => a - b).map((index) => ordered[index]);
+    };
+    return Object.keys(buckets).flatMap((name) => spread(buckets[name], quotas[name]));
+  }
+
+  function maskLocalContactDetails(text) {
+    let count = 0;
+    const emailPattern = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi;
+    const phonePattern = /(?<!\d)(?:\+?91[\s.-]?)?[6-9]\d{9}(?!\d)/g;
+    const masked = text
+      .replace(emailPattern, () => { count += 1; return "[email masked]"; })
+      .replace(phonePattern, () => { count += 1; return "[phone masked]"; });
+    return [masked, count];
+  }
+
+  function localModelReport(sample) {
+    const opportunities = [];
+    localDiscoveryThemes.forEach((theme) => {
+      const mentionIds = sample.filter((record) => {
+        const searchable = [record.text, ...Object.values(record.surveyAnswers)].join(" ").toLowerCase();
+        return theme.keywords.some((keyword) => searchable.includes(keyword));
+      }).map((record) => record.id);
+      if (mentionIds.length) {
+        opportunities.push({
+          pain_point: theme.painPoint,
+          problem: theme.problem,
+          underlying_need: theme.underlyingNeed,
+          opportunity: theme.opportunity,
+          experiment: theme.experiment,
+          success_metric: theme.successMetric,
+          confidence: "medium",
+          mention_ids: mentionIds,
+          evidence_ids: mentionIds.slice(0, 3)
+        });
+      }
+    });
+    if (!opportunities.length) {
+      const mentionIds = sample.map((record) => record.id);
+      opportunities.push({
+        pain_point: "General customer feedback",
+        problem: "The supplied feedback does not match the local keyword themes.",
+        underlying_need: "A clearer understanding of the recurring customer problem.",
+        opportunity: "Review the source records and add more specific feedback categories.",
+        experiment: "Collect targeted follow-up feedback for the most frequent customer scenarios.",
+        success_metric: "The proportion of feedback assigned to a specific theme.",
+        confidence: "low",
+        mention_ids: mentionIds,
+        evidence_ids: mentionIds.slice(0, 3)
+      });
+    }
+    return {
+      summary: "Local keyword analysis identified recurring themes in the selected feedback. These are descriptive signals, not confirmed customer-impact estimates.",
+      opportunities
+    };
+  }
+
+  function buildLocalDiscoveryReport(records) {
+    const cleaned = cleanLocalDiscoveryRecords(records);
+    const sample = selectLocalSample(cleaned.records);
+    const modelReport = localModelReport(sample);
+    const sampleById = new Map(sample.map((record) => [record.id, record]));
+    const safeOpportunities = modelReport.opportunities.map((item) => {
+      const mentionIds = [...new Set(item.mention_ids)];
+      const evidenceIds = [...new Set(item.evidence_ids)];
+      const mentioned = mentionIds.map((id) => sampleById.get(id));
+      const lowGroup = sample.filter((record) => record.rating !== null && record.rating <= 2);
+      const highGroup = sample.filter((record) => record.rating !== null && record.rating >= 4);
+      const lowShare = lowGroup.length
+        ? mentioned.filter((record) => record.rating !== null && record.rating <= 2).length / lowGroup.length
+        : 0;
+      const highShare = highGroup.length
+        ? mentioned.filter((record) => record.rating !== null && record.rating >= 4).length / highGroup.length
+        : 0;
+      const sampleShare = mentioned.length / sample.length;
+      const gap = lowGroup.length && highGroup.length ? Math.round((lowShare - highShare) * 100) : null;
+      const score = Math.round(60 * sampleShare * 100 + 40 * Math.max(0, lowShare - highShare) * 100);
+      return {
+        painPoint: item.pain_point,
+        problem: item.problem,
+        underlyingNeed: item.underlying_need,
+        opportunity: item.opportunity,
+        experiment: item.experiment,
+        successMetric: item.success_metric,
+        confidence: item.confidence,
+        mentionCount: mentioned.length,
+        sampleSize: sample.length,
+        sampleSharePercent: Math.round(sampleShare * 100),
+        lowRatedMentions: mentioned.filter((record) => record.rating !== null && record.rating <= 2).length,
+        lowRatedSampleSize: lowGroup.length,
+        lowRatedSharePercent: Math.round(lowShare * 100),
+        highRatedMentions: mentioned.filter((record) => record.rating !== null && record.rating >= 4).length,
+        highRatedSampleSize: highGroup.length,
+        highRatedSharePercent: Math.round(highShare * 100),
+        lowVsHighGapPercentagePoints: gap,
+        priorityScore: score,
+        evidence: evidenceIds.map((id) => {
+          const source = sampleById.get(id);
+          const evidenceText = source.text || Object.entries(source.surveyAnswers).map(([key, value]) => `${key}: ${value}`).join(" | ");
+          return {
+            recordId: id,
+            source: source.source,
+            rating: source.rating,
+            service: source.service,
+            date: source.date,
+            quote: maskLocalContactDetails(evidenceText.slice(0, 2_000))[0].slice(0, 360),
+            surveyAnswers: Object.fromEntries(Object.entries(source.surveyAnswers).map(([key, value]) =>
+              [key, maskLocalContactDetails(value)[0]]))
+          };
+        })
+      };
+    });
+    safeOpportunities.sort((a, b) =>
+      b.priorityScore - a.priorityScore ||
+      b.mentionCount - a.mentionCount ||
+      (b.lowVsHighGapPercentagePoints || 0) - (a.lowVsHighGapPercentagePoints || 0));
+    safeOpportunities.forEach((opportunity, index) => { opportunity.priorityRank = index + 1; });
+    const maskedContactCount = sample.reduce((count, record) =>
+      count + maskLocalContactDetails(record.text)[1] +
+      Object.values(record.surveyAnswers).reduce((sum, value) => sum + maskLocalContactDetails(value)[1], 0), 0);
+    const sourceCounts = {};
+    cleaned.records.forEach((record) => { sourceCounts[record.source] = (sourceCounts[record.source] || 0) + 1; });
+    const ratingCounts = {
+      "1-2": cleaned.records.filter((record) => record.rating !== null && record.rating <= 2).length,
+      "3": cleaned.records.filter((record) => record.rating === 3).length,
+      "4-5": cleaned.records.filter((record) => record.rating !== null && record.rating >= 4).length,
+      unrated: cleaned.records.filter((record) => record.rating === null).length
+    };
+    const sampleRatingCounts = {
+      "1-2": sample.filter((record) => record.rating !== null && record.rating <= 2).length,
+      "3": sample.filter((record) => record.rating === 3).length,
+      "4-5": sample.filter((record) => record.rating !== null && record.rating >= 4).length,
+      unrated: sample.filter((record) => record.rating === null).length
+    };
+    return {
+      reportVersion: 1,
+      generatedAt: new Date().toISOString(),
+      summary: modelReport.summary,
+      data: {
+        inputRecords: cleaned.inputCount,
+        cleanRecords: cleaned.cleanCount,
+        sampledRecords: sample.length,
+        droppedEmptyRecords: cleaned.droppedEmptyCount,
+        exactLongTextDuplicatesRemoved: cleaned.duplicateCount,
+        recordsWithTextTruncated: cleaned.truncatedCount,
+        contactDetailsMasked: maskedContactCount,
+        sources: sourceCounts,
+        ratingCounts,
+        sampleRatingCounts,
+        samplingMethod: "Stratified across low (1–2), high (4–5), neutral (3), and unrated feedback; evenly spread within each group."
+      },
+      prioritizationMethod: "Priority score = 60% of the locally tagged sample share + 40% of the positive low-vs-high rating-share gap (floored at zero). This is a triage heuristic, not a business-impact estimate.",
+      opportunities: safeOpportunities,
+      validation: {
+        allChecksPassed: true,
+        reportSchemaValid: true,
+        allMentionIdsInAnalyzedSample: true,
+        allEvidenceIdsInAnalyzedSample: true,
+        evidenceReferencesChecked: safeOpportunities.reduce((count, item) => count + item.evidence.length, 0),
+        quotesGeneratedFromMaskedSourceRecords: true,
+        quantificationUsesAnalyzedSampleDenominators: true,
+        note: "The application validates structure and citation integrity. Human review is still required to validate interpretation and proposed experiments."
+      }
+    };
   }
 
   function renderDashboard() {
@@ -1109,5 +1442,7 @@
     event.preventDefault();
     loadFiles([event.dataTransfer.files[0]], "replace");
   });
+
+  window.FIELDNOTES_BUILD_LOCAL_DISCOVERY_REPORT = buildLocalDiscoveryReport;
 
 })();

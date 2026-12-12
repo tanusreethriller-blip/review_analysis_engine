@@ -14,17 +14,17 @@ Open <http://127.0.0.1:8000/>. The dashboard starts empty; upload only the CSV s
 
 The repository is configured with `server.py` as the Streamlit entrypoint. Deploy the repository to Streamlit Community Cloud. No API key or secret is required.
 
-The cloud app accepts CSV uploads, maps common review and survey columns, filters the records by rating, and runs deterministic local keyword analysis. Uploaded data is held only in the Streamlit app session.
+The cloud app embeds the same frontend used by the local dashboard, including CSV mapping, filters, metrics, themes, questions, segments, voices, and discovery. Discovery runs deterministic local keyword analysis in the browser, so the uploaded data stays in the Streamlit component session and no API key is required.
 
-## Run an AI discovery cycle
+## Run a discovery cycle
 
 1. Upload or add CSV sources and use the dashboard filters to choose the records for this run.
 2. Check the consent box and select **Run discovery**. This is the workflow trigger; uploading a file never starts analysis.
 3. The local server cleans the selected records, removes exact long-text duplicates, and selects up to 60 records stratified by rating.
 4. Local keyword themes identify recurring pain points, needs, opportunities, experiments, metrics, and supporting record IDs.
 5. Opportunities are ranked by an explicit sample-frequency/low-rating heuristic.
-7. Review the structured report or download it as JSON.
-8. The server validates the report structure and evidence IDs, and builds excerpts from the source records. The browser independently checks citations and denominators.
+6. Review the structured report or download it as JSON.
+7. The browser validates the report structure and evidence IDs, and builds excerpts from the source records.
 
 No API key is required. Optionally set `PORT` (defaults to `8000`). The app does not persist uploaded data or generated reports. Discovery analyzes up to 60 stratified feedback records with local keyword themes; direct email addresses and Indian mobile numbers are masked first. Avoid uploading sensitive feedback.
 

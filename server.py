@@ -3,9 +3,6 @@
 
 from __future__ import annotations
 
-import csv
-import html
-import io
 import json
 import os
 import re
@@ -26,24 +23,6 @@ SAMPLE_LIMIT = 60
 EMAIL_PATTERN = re.compile(r"\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b", re.IGNORECASE)
 INDIAN_MOBILE_PATTERN = re.compile(r"(?<!\d)(?:\+?91[\s.-]?)?[6-9]\d{9}(?!\d)")
 LONG_SPACE_PATTERN = re.compile(r"\s+")
-
-_STREAMLIT_FIELD_ALIASES = {
-    "text": ("content", "review", "review text", "comment", "comments", "feedback", "text", "body", "message"),
-    "rating": ("score", "rating", "stars", "star rating", "review rating", "overall rating"),
-    "date": ("at", "date", "created at", "created_at", "review date", "timestamp"),
-    "service": ("service", "service category", "service_category", "category", "service type", "service_type"),
-    "city": ("city", "location", "service city", "customer city"),
-    "household": ("household", "household type", "household_type", "customer type", "family type"),
-    "acquisition": (
-        "acquisition source",
-        "acquisition_source",
-        "discovery source",
-        "discovery_source",
-        "found us via",
-        "source",
-        "referral source",
-    ),
-}
 
 LOCAL_DISCOVERY_THEMES = (
     {
@@ -206,82 +185,6 @@ def clean_records(records: Any) -> dict[str, Any]:
     }
 
 
-def _streamlit_records_from_csv(csv_text: str, source_label: str) -> list[dict[str, Any]]:
-    reader = csv.DictReader(io.StringIO(csv_text, newline=""), strict=True)
-    if not reader.fieldnames:
-        raise DiscoveryError("The CSV needs a header row.")
-
-    normalized_headers = {
-        re.sub(r"[^a-z0-9]+", " ", header.casefold()).strip(): header
-        for header in reader.fieldnames
-    }
-    columns: dict[str, str | None] = {}
-    for kind, aliases in _STREAMLIT_FIELD_ALIASES.items():
-        columns[kind] = next(
-            (normalized_headers[alias] for alias in aliases if alias in normalized_headers),
-            None,
-        )
-
-    text_column = columns["text"]
-    if text_column is None:
-        text_column = next(
-            (
-                header
-                for header in reader.fieldnames
-                if re.search(
-                    r"\b(feedback|comment|review|description|improvement|suggestion|describe|explain|additional feedback)\b",
-                    header,
-                    re.IGNORECASE,
-                )
-            ),
-            None,
-        )
-
-    metadata = {
-        column
-        for column in columns.values()
-        if column
-    } | {"id", "author", "username", "user name", "customer", "customer name", "name", "likes", "thumbsupcount"}
-    metadata_normalized = {
-        re.sub(r"[^a-z0-9]+", " ", header.casefold()).strip()
-        for header in metadata
-    }
-    survey_columns = [
-        header
-        for header in reader.fieldnames
-        if header != text_column
-        and re.sub(r"[^a-z0-9]+", " ", header.casefold()).strip() not in metadata_normalized
-        and not re.search(r"\b(email|phone|mobile|date|time|timestamp|id)\b", header, re.IGNORECASE)
-    ]
-
-    records: list[dict[str, Any]] = []
-    for index, row in enumerate(reader, start=1):
-        text = _clean_string(row.get(text_column), 10_000) if text_column else ""
-        survey_answers = {
-            _clean_string(header, 120): _clean_string(row.get(header), 500)
-            for header in survey_columns
-            if _clean_string(row.get(header), 500)
-        }
-        if not text and not survey_answers:
-            continue
-        records.append({
-            "id": str(index),
-            "text": text,
-            "rating": row.get(columns["rating"]),
-            "source": source_label,
-            "date": row.get(columns["date"]),
-            "service": row.get(columns["service"]),
-            "city": row.get(columns["city"]),
-            "household": row.get(columns["household"]),
-            "acquisition": row.get(columns["acquisition"]),
-            "surveyAnswers": survey_answers,
-        })
-
-    if not records:
-        raise DiscoveryError("No non-empty review text or survey answers were found in the CSV.")
-    return records
-
-
 def _spread_sample(records: list[dict[str, Any]], count: int) -> list[dict[str, Any]]:
     ordered = sorted(records, key=lambda item: (item["source"].casefold(), item["date"], item["id"]))
     if count >= len(ordered):
@@ -390,7 +293,7 @@ def validate_and_build_report(
     summary = _clean_string(model_report.get("summary"), 1_500)
     opportunities = model_report.get("opportunities")
     if not summary or not isinstance(opportunities, list) or not opportunities or len(opportunities) > 6:
-        raise DiscoveryError("The AI report is missing a summary or contains an invalid number of opportunity areas.")
+        raise DiscoveryError("The local report is missing a summary or contains an invalid number of opportunity areas.")
 
     sample_by_id = {record["id"]: record for record in sample}
     safe_opportunities: list[dict[str, Any]] = []
@@ -488,7 +391,7 @@ def validate_and_build_report(
             "sampleRatingCounts": _rating_counts(sample),
             "samplingMethod": "Stratified across low (1–2), high (4–5), neutral (3), and unrated feedback; evenly spread within each group.",
         },
-        "prioritizationMethod": "Priority score = 60% of the AI-tagged sample share + 40% of the positive low-vs-high rating-share gap (floored at zero). This is a triage heuristic, not a business-impact estimate.",
+        "prioritizationMethod": "Priority score = 60% of the locally tagged sample share + 40% of the positive low-vs-high rating-share gap (floored at zero). This is a triage heuristic, not a business-impact estimate.",
         "opportunities": safe_opportunities,
         "validation": {
             "allChecksPassed": True,
@@ -670,230 +573,24 @@ def _is_streamlit_runtime() -> bool:
     return sys.modules.get("streamlit.runtime.scriptrunner") is not None
 
 
-def _streamlit_css() -> str:
-    return """
-<style>
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap');
-:root { --ink:#202b28; --muted:#78817c; --line:#e8ebe5; --paper:#f6f7f3; --green:#357a62; }
-html, body, [class*="css"] { font-family:"DM Sans",sans-serif !important; }
-.stApp { background:var(--paper); color:var(--ink); }
-header[data-testid="stHeader"], #MainMenu, footer { visibility:hidden; height:0; }
-[data-testid="stSidebar"] { width:238px !important; background:#fff; border-right:1px solid var(--line); }
-[data-testid="stSidebar"] > div:first-child { padding:27px 17px 14px; }
-[data-testid="stSidebarCollapseButton"] { color:#4f7d64; }
-[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] { font-family:"DM Sans",sans-serif; }
-.block-container { max-width:1120px !important; padding:0 42px 38px !important; }
-.ra-topbar { height:54px; display:flex; align-items:center; justify-content:space-between; margin:0 -42px 31px; padding:0 42px; border-bottom:1px solid var(--line); background:rgba(255,255,255,.62); color:#89918c; font-size:10px; }
-.ra-topbar strong { color:#58625c; font-weight:600; }
-.ra-topbar-badge { display:flex; align-items:center; gap:6px; color:#718078; font-size:9px; }
-.ra-topbar-badge::before { width:6px; height:6px; border-radius:50%; background:#69a47e; content:""; }
-.ra-heading { display:flex; align-items:end; justify-content:space-between; gap:20px; margin-bottom:22px; }
-.ra-eyebrow { margin:0 0 9px; color:#79867e; font-size:9px; font-weight:700; letter-spacing:1.1px; }
-.ra-heading h1 { margin:0 0 8px; font-family:"Manrope",sans-serif; font-size:32px; font-weight:600; letter-spacing:-1.35px; line-height:1.2; }
-.ra-heading h1 em { color:#468165; font-style:normal; }
-.ra-subtitle { margin:0; color:#7d8680; font-size:11px; }
-.ra-dataset-strip { display:flex; align-items:center; gap:11px; min-height:55px; margin-bottom:15px; padding:9px 13px; border:1px solid var(--line); border-radius:9px; background:#fff; box-shadow:0 4px 18px rgba(32,43,40,.035); }
-.ra-dataset-symbol { width:30px; height:30px; display:grid; place-items:center; border-radius:7px; background:#f0f3ee; color:#668170; font-size:15px; }
-.ra-dataset-info { min-width:0; }
-.ra-dataset-info strong,.ra-dataset-info span { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.ra-dataset-info strong { max-width:290px; font-size:10px; font-weight:600; }
-.ra-dataset-info span { margin-top:3px; color:#8b948e; font-size:9px; }
-.ra-dataset-status { display:flex; align-items:center; gap:6px; margin-left:auto; color:#718078; font-size:9px; }
-.ra-dataset-status::before { width:6px; height:6px; border-radius:50%; background:#69a47e; content:""; }
-.ra-empty { min-height:360px; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:32px; border:1px dashed #dce3db; border-radius:12px; background:rgba(255,255,255,.63); text-align:center; }
-.ra-empty h2 { margin:0 0 8px; font-family:"Manrope",sans-serif; font-size:21px; letter-spacing:-.5px; }
-.ra-empty p { max-width:415px; margin:0; color:#7f8982; font-size:11px; line-height:1.7; }
-.ra-empty-icon { width:50px; height:50px; display:grid; place-items:center; margin-bottom:18px; border-radius:50%; background:#e8f2e9; color:#649474; font-size:24px; }
-.ra-sidebar-brand { display:flex; align-items:center; gap:10px; padding:0 8px; color:var(--ink); font-family:"Manrope",sans-serif; font-size:19px; font-weight:800; letter-spacing:-1px; }
-.ra-sidebar-mark { width:21px; height:21px; display:grid; place-items:center; border-radius:7px; background:#eaf3ed; color:#4c9474; }
-.ra-sidebar-label { margin:43px 8px 10px; color:#9aa19d; font-size:9px; font-weight:700; letter-spacing:1.15px; }
-.ra-workspace { display:flex; align-items:center; gap:9px; padding:10px 8px; border:1px solid var(--line); border-radius:9px; }
-.ra-workspace-icon { width:29px; height:29px; display:grid; place-items:center; border-radius:8px; background:#edf2e8; color:#58744d; font-weight:700; }
-.ra-workspace strong,.ra-workspace small { display:block; }
-.ra-workspace strong { font-size:11px; }.ra-workspace small { margin-top:3px; color:#909994; font-size:9px; }
-.ra-nav { display:grid; gap:4px; }
-.ra-nav-item { display:flex; align-items:center; gap:11px; min-height:37px; padding:0 9px; border-radius:7px; color:#68716c; font-size:11px; }
-.ra-nav-item.active { background:#edf4ef; color:#326c53; font-weight:600; }
-.ra-nav-icon { width:17px; text-align:center; }
-.ra-privacy { margin-top:28px; padding:11px 9px; border-radius:8px; background:#f5f8f4; color:#86918a; font-size:9px; }
-.ra-privacy strong { display:block; color:var(--ink); font-size:10px; }
-[data-testid="stMetric"] { min-height:103px; padding:14px 15px 12px; border:1px solid var(--line); border-radius:9px; background:#fff; box-shadow:0 4px 18px rgba(32,43,40,.035); }
-[data-testid="stMetricLabel"] { color:#89928c; font-size:8px; font-weight:700; letter-spacing:.75px; }
-[data-testid="stMetricValue"] { color:var(--ink); font-family:"Manrope",sans-serif; font-size:25px; font-weight:600; }
-[data-testid="stFileUploader"] { border:1px solid var(--line); border-radius:9px; background:#fff; }
-[data-testid="stFileUploader"] section { padding:10px; }
-[data-testid="stFileUploader"] button { border:0; border-radius:7px; background:#273932; color:#fff; }
-[data-testid="stSelectbox"] > div > div { border-color:#e6e9e3; border-radius:6px; background:#fff; }
-[data-testid="stDataFrame"] { border:1px solid var(--line); border-radius:9px; background:#fff; }
-[data-testid="stExpander"] { border:1px solid var(--line) !important; border-radius:9px; background:#fff; }
-[data-testid="stDownloadButton"] button, .stButton > button { border:0; border-radius:7px; background:#273932; color:#fff; font-weight:600; }
-.ra-report-summary { margin:10px 0 15px; padding:14px; border:1px solid var(--line); border-radius:9px; background:#fff; color:#59645d; font-size:11px; line-height:1.7; }
-.ra-report-card { margin-bottom:10px; padding:14px; border:1px solid var(--line); border-radius:9px; background:#fff; }
-.ra-report-card h3 { margin:0 0 7px; font-family:"Manrope",sans-serif; font-size:15px; }
-.ra-report-card p { margin:7px 0; color:#657069; font-size:10px; line-height:1.6; }
-.ra-report-card strong { color:#46534b; }
-.ra-evidence { padding:8px 10px; border-left:2px solid #a2c2a8; border-radius:0 5px 5px 0; background:#f7f9f6; color:#58635c; font-size:9px; line-height:1.55; }
-@media (max-width:820px) {
-  [data-testid="stSidebar"] { width:58px !important; }
-  [data-testid="stSidebar"] > div:first-child { padding:20px 7px 10px; }
-  .ra-sidebar-brand,.ra-sidebar-label,.ra-workspace,.ra-nav-item,.ra-privacy { display:none; }
-  .block-container { padding:0 20px 30px !important; }
-  .ra-topbar { margin:0 -20px 25px; padding:0 20px; }
-  .ra-heading { align-items:start; flex-direction:column; }
-  .ra-heading h1 { font-size:26px; }
-}
-</style>
-"""
-
-
 def _streamlit_app() -> None:
     import streamlit as st
+    from streamlit.components.v1 import html
 
-    st.set_page_config(
-        page_title="Review Analysis engine — Review intelligence",
-        page_icon="🔎",
-        layout="wide",
-        initial_sidebar_state="expanded",
+    st.set_page_config(page_title="Review Analysis engine", page_icon="✳", layout="wide")
+
+    html_document = (ROOT / "index.html").read_text(encoding="utf-8")
+    css = (ROOT / "styles.css").read_text(encoding="utf-8")
+    javascript = (ROOT / "app.js").read_text(encoding="utf-8")
+    html_document = html_document.replace(
+        '<link rel="stylesheet" href="styles.css">',
+        f"<style>{css}</style>",
     )
-    st.markdown(_streamlit_css(), unsafe_allow_html=True)
-    st.sidebar.markdown(
-        """
-        <div class="ra-sidebar-brand"><span class="ra-sidebar-mark">▦</span><span>Review Analysis engine</span></div>
-        <div class="ra-sidebar-label">WORKSPACE</div>
-        <div class="ra-workspace"><span class="ra-workspace-icon">U</span><span><strong>Urban Company</strong><small>Customer research</small></span></div>
-        <div class="ra-sidebar-label">ANALYZE</div>
-        <div class="ra-nav">
-          <div class="ra-nav-item active"><span class="ra-nav-icon">◫</span>Overview</div>
-          <div class="ra-nav-item"><span class="ra-nav-icon">✳</span>Discovery</div>
-          <div class="ra-nav-item"><span class="ra-nav-icon">▤</span>Evidence</div>
-        </div>
-        <div class="ra-privacy"><strong>Private by default</strong>Local keyword analysis · no API key</div>
-        """,
-        unsafe_allow_html=True,
+    html_document = html_document.replace(
+        '<script src="app.js" defer></script>',
+        f"<script defer>window.FIELDNOTES_STREAMLIT_COMPONENT = true;{javascript}</script>",
     )
-    st.markdown(
-        '<div class="ra-topbar"><div>Research <span>/</span> <strong>Review intelligence</strong></div>'
-        '<div class="ra-topbar-badge">Private workspace</div></div>',
-        unsafe_allow_html=True,
-    )
-    st.markdown(
-        '<div class="ra-heading"><div><div class="ra-eyebrow">✳ CUSTOMER VOICE · REVIEW ANALYSIS</div>'
-        '<h1>What are customers <em>really</em> telling you?</h1>'
-        '<p class="ra-subtitle">Find the moments, needs, and friction shaping the home-service experience.</p></div></div>',
-        unsafe_allow_html=True,
-    )
-
-    uploaded = st.file_uploader(
-        "Upload reviews",
-        type=["csv"],
-        label_visibility="collapsed",
-    )
-    if uploaded is None:
-        st.markdown(
-            '<div class="ra-empty"><div class="ra-empty-icon">✳</div>'
-            '<div class="ra-eyebrow">YOUR NEXT CUSTOMER INSIGHT STARTS HERE</div>'
-            '<h2>Bring your reviews into focus.</h2>'
-            '<p>Upload a CSV and explore what customers expect, what brings them back, '
-            'and where the experience falls short. Analysis stays local.</p></div>',
-            unsafe_allow_html=True,
-        )
-        return
-
-    try:
-        csv_text = uploaded.getvalue().decode("utf-8-sig")
-        records = _streamlit_records_from_csv(csv_text, uploaded.name)
-        cleaned = clean_records(records)["records"]
-    except (UnicodeDecodeError, csv.Error, DiscoveryError) as error:
-        st.error(str(error))
-        return
-
-    st.markdown(
-        f'<div class="ra-dataset-strip"><div class="ra-dataset-symbol">▦</div>'
-        f'<div class="ra-dataset-info"><strong>{html.escape(uploaded.name)}</strong>'
-        f'<span>{len(cleaned):,} clean records · CSV source</span></div>'
-        '<div class="ra-dataset-status">Ready for analysis</div></div>',
-        unsafe_allow_html=True,
-    )
-
-    rated = [record["rating"] for record in cleaned if record["rating"] is not None]
-    positive = sum(rating >= 4 for rating in rated)
-    negative = sum(rating <= 2 for rating in rated)
-    metric_columns = st.columns(4)
-    metric_columns[0].metric("REVIEWS ANALYZED", f"{len(cleaned):,}")
-    metric_columns[1].metric("AVERAGE RATING", f"{sum(rated) / len(rated):.1f}" if rated else "—")
-    metric_columns[2].metric("POSITIVE SIGNALS", f"{positive / len(rated) * 100:.0f}%" if rated else "—")
-    metric_columns[3].metric("FRICTION SIGNALS", f"{negative / len(rated) * 100:.0f}%" if rated else "—")
-
-    st.dataframe(cleaned, use_container_width=True, hide_index=True)
-
-    rating_filter = st.selectbox(
-        "Rating filter",
-        ("All records", "Low (1–2)", "Neutral (3)", "High (4–5)", "Unrated"),
-    )
-    rating_filters = {
-        "All records": lambda rating: True,
-        "Low (1–2)": lambda rating: rating is not None and rating <= 2,
-        "Neutral (3)": lambda rating: rating == 3,
-        "High (4–5)": lambda rating: rating is not None and rating >= 4,
-        "Unrated": lambda rating: rating is None,
-    }
-    selected = [
-        record
-        for record in cleaned
-        if rating_filters[rating_filter](_rating(record.get("rating")))
-    ]
-    st.caption(f"{len(selected):,} records selected for discovery.")
-
-    consent = st.checkbox("I understand that this runs local keyword analysis on the selected feedback.")
-    run = st.button("Run discovery", type="primary", disabled=not consent)
-    if not run:
-        return
-
-    try:
-        with st.spinner("Analyzing feedback..."):
-            report = run_discovery({"reviews": selected})
-    except DiscoveryError as error:
-        st.error(str(error))
-        return
-
-    st.success("Discovery report generated.")
-    st.markdown(
-        f'<div class="ra-report-summary"><div class="ra-eyebrow">VALIDATED DISCOVERY REPORT</div>'
-        f'{html.escape(report["summary"])}</div>',
-        unsafe_allow_html=True,
-    )
-    for opportunity in report["opportunities"]:
-        with st.expander(
-            f"{opportunity['priorityRank']}. {opportunity['painPoint']} "
-            f"(priority {opportunity['priorityScore']})"
-        ):
-            st.markdown(
-                '<div class="ra-report-card">'
-                f'<h3>{html.escape(opportunity["painPoint"])}</h3>'
-                f'<p><strong>Problem:</strong> {html.escape(opportunity["problem"])}</p>'
-                f'<p><strong>Underlying need:</strong> {html.escape(opportunity["underlyingNeed"])}</p>'
-                f'<p><strong>Opportunity:</strong> {html.escape(opportunity["opportunity"])}</p>'
-                f'<p><strong>Experiment:</strong> {html.escape(opportunity["experiment"])}</p>'
-                f'<p><strong>Success metric:</strong> {html.escape(opportunity["successMetric"])}</p>'
-                f'<p><strong>Confidence:</strong> {html.escape(opportunity["confidence"])}</p>'
-                '</div>',
-                unsafe_allow_html=True,
-            )
-            for evidence in opportunity["evidence"]:
-                st.markdown(
-                    f'<div class="ra-evidence">{html.escape(evidence["quote"])}'
-                    f'<br><small>{html.escape(evidence["source"])} · '
-                    f'rating {html.escape(str(evidence["rating"] or "unrated"))} · '
-                    f'record {html.escape(evidence["recordId"])}</small></div>',
-                    unsafe_allow_html=True,
-                )
-
-    st.download_button(
-        "Download report JSON",
-        data=json.dumps(report, ensure_ascii=False, indent=2),
-        file_name="fieldnotes_discovery_report.json",
-        mime="application/json",
-    )
+    html(html_document, height=2200, scrolling=True)
 
 
 if __name__ == "__main__":

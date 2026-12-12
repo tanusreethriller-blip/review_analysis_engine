@@ -14,20 +14,6 @@ class RuntimeDetectionTests(unittest.TestCase):
             self.assertTrue(server._is_streamlit_runtime())
 
 
-class StreamlitCSVTests(unittest.TestCase):
-    def test_csv_mapping_supports_review_and_survey_columns(self):
-        records = server._streamlit_records_from_csv(
-            "Review,Rating,Service,How often do you book?\n"
-            "The technician arrived late,2,Cleaning,Monthly\n"
-            "Great service,5,Repair,Weekly\n",
-            "feedback.csv",
-        )
-        self.assertEqual(len(records), 2)
-        self.assertEqual(records[0]["text"], "The technician arrived late")
-        self.assertEqual(records[0]["rating"], "2")
-        self.assertEqual(records[0]["surveyAnswers"]["How often do you book?"], "Monthly")
-
-
 def record(record_id, text, rating, source="Google Play reviews", survey_answers=None):
     return {
         "id": record_id,
