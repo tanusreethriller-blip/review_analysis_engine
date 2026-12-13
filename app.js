@@ -1443,12 +1443,16 @@
     loadFiles([event.dataTransfer.files[0]], "replace");
   });
 
-  if (Array.isArray(window.FIELDNOTES_INITIAL_CSVS) && window.FIELDNOTES_INITIAL_CSVS.length) {
-    const initialItems = window.FIELDNOTES_INITIAL_CSVS.map((item) => ({
-      name: item.name,
-      parsed: parseCSV(item.content)
-    }));
-    applyDatasets(initialItems, "replace");
+  if (Array.isArray(window.FIELDNOTES_INITIAL_CSVS)) {
+    if (window.FIELDNOTES_INITIAL_CSVS.length) {
+      const initialItems = window.FIELDNOTES_INITIAL_CSVS.map((item) => ({
+        name: item.name,
+        parsed: parseCSV(item.content)
+      }));
+      applyDatasets(initialItems, "replace");
+    } else {
+      clearDataset();
+    }
   }
 
   window.FIELDNOTES_BUILD_LOCAL_DISCOVERY_REPORT = buildLocalDiscoveryReport;

@@ -24,6 +24,7 @@ class RuntimeDetectionTests(unittest.TestCase):
                 return b"Review,Rating\nGreat service,5\n"
 
         streamlit = ModuleType("streamlit")
+        streamlit.session_state = {}
         streamlit.set_page_config = lambda **kwargs: None
         streamlit.markdown = lambda markdown, **kwargs: captured.update(
             markdown=markdown
@@ -56,6 +57,53 @@ class RuntimeDetectionTests(unittest.TestCase):
         self.assertLess(document.index("window.FIELDNOTES_STREAMLIT_COMPONENT"), document.index("</body>"))
         self.assertTrue(captured["uploader_kwargs"]["accept_multiple_files"])
         self.assertTrue(captured["component_kwargs"]["scrolling"])
+
+    def test_streamlit_default_csv_loads_once_per_session(self):
+        captured = {}
+
+        class Uploaded:
+            name = "new.csv"
+
+            def getvalue(self):
+                return b"Review,Rating\nNew review,5\n"
+
+        streamlit = ModuleType("streamlit")
+        streamlit.session_state = {}
+        streamlit.set_page_config = lambda **kwargs: None
+        streamlit.markdown = lambda *args, **kwargs: None
+        streamlit.file_uploader = lambda *args, **kwargs: []
+        streamlit.error = lambda *args, **kwargs: None
+        components = ModuleType("streamlit.components.v1")
+        components.html = lambda document, **kwargs: captured.update(document=document)
+
+        modules = {
+            "streamlit": streamlit,
+            "streamlit.components": ModuleType("streamlit.components"),
+            "streamlit.components.v1": components,
+        }
+        with patch.dict(sys.modules, modules):
+            server._streamlit_app()
+            initial_document = captured["document"]
+            server._streamlit_app()
+            removed_document = captured["document"]
+            streamlit.file_uploader = lambda *args, **kwargs: [Uploaded()]
+            server._streamlit_app()
+            uploaded_document = captured["document"]
+
+        decoder = json.JSONDecoder()
+        initial_marker = "window.FIELDNOTES_INITIAL_CSVS = "
+        initial_pos = initial_document.index(initial_marker) + len(initial_marker)
+        removed_pos = removed_document.index(initial_marker) + len(initial_marker)
+        uploaded_pos = uploaded_document.index(initial_marker) + len(initial_marker)
+        initial_csvs = decoder.raw_decode(initial_document, initial_pos)[0]
+        removed_csvs = decoder.raw_decode(removed_document, removed_pos)[0]
+        uploaded_csvs = decoder.raw_decode(uploaded_document, uploaded_pos)[0]
+        self.assertEqual(
+            initial_csvs[0]["name"],
+            "urban_company_reviews.csv",
+        )
+        self.assertEqual(removed_csvs, [])
+        self.assertEqual([item["name"] for item in uploaded_csvs], ["new.csv"])
 
 
 def record(record_id, text, rating, source="Google Play reviews", survey_answers=None):

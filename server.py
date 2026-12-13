@@ -17,6 +17,8 @@ from typing import Any
 ROOT = Path(__file__).resolve().parent
 HOST = "127.0.0.1"
 PORT = int(os.environ.get("PORT", "8000"))
+DEFAULT_CSV_NAME = "urban_company_reviews.csv"
+DEFAULT_CSV_SESSION_KEY = "_fieldnotes_default_csv_loaded"
 MAX_REQUEST_BYTES = 30 * 1024 * 1024
 MAX_RECORDS = 50_000
 SAMPLE_LIMIT = 60
@@ -674,15 +676,32 @@ def _streamlit_app() -> None:
         accept_multiple_files=True,
         label_visibility="collapsed",
     )
+    session_state = getattr(st, "session_state", {})
+    if uploaded_files:
+        session_state[DEFAULT_CSV_SESSION_KEY] = True
+        source_files = uploaded_files
+    elif not session_state.get(DEFAULT_CSV_SESSION_KEY):
+        default_csv = (ROOT / DEFAULT_CSV_NAME).read_bytes()
+        session_state[DEFAULT_CSV_SESSION_KEY] = True
+        source_files = [{
+            "name": DEFAULT_CSV_NAME,
+            "content": default_csv.decode("utf-8-sig"),
+        }]
+    else:
+        source_files = []
+
     initial_csvs = []
-    for uploaded_file in uploaded_files or []:
+    for source_file in source_files:
         try:
-            initial_csvs.append({
-                "name": uploaded_file.name,
-                "content": uploaded_file.getvalue().decode("utf-8-sig"),
-            })
+            if isinstance(source_file, dict):
+                initial_csvs.append(source_file)
+            else:
+                initial_csvs.append({
+                    "name": source_file.name,
+                    "content": source_file.getvalue().decode("utf-8-sig"),
+                })
         except UnicodeDecodeError:
-            st.error(f"{uploaded_file.name} is not valid UTF-8 CSV.")
+            st.error(f"{source_file.name} is not valid UTF-8 CSV.")
 
     html_document = (ROOT / "index.html").read_text(encoding="utf-8")
     css = (ROOT / "styles.css").read_text(encoding="utf-8")
