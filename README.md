@@ -16,6 +16,13 @@ The repository is configured with `server.py` as the Streamlit entrypoint. Deplo
 
 The cloud app embeds the same frontend used by the local dashboard, including CSV mapping, filters, metrics, themes, questions, segments, voices, and discovery. Streamlit's native file uploader supplies CSVs to the component, and discovery runs deterministic local keyword analysis in the browser. Uploaded data stays in the Streamlit component session and no API key is required.
 
+To run the same MVP locally with Streamlit:
+
+```bash
+python3 -m pip install -r requirements.txt
+python3 -m streamlit run server.py
+```
+
 ## Run a discovery cycle
 
 1. Upload or add CSV sources and use the dashboard filters to choose the records for this run.
